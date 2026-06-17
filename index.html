@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#5ec0e6" />
+<title>Pocket Tower 🏙️</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E🏙️%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --pixel: 'Press Start 2P', 'Courier New', monospace;
+    --body: 'Nunito', -apple-system, system-ui, sans-serif;
+    --ink:#2b2440;
+    --panel:#fffdf6;
+    --panel-line:#e7dcc4;
+    --coin:#f5b700;
+    --bux:#43c6ac;
+    --shadow: 0 4px 0 rgba(0,0,0,.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:var(--body);
+    color:var(--ink);
+    background:#2a2440;
+    overflow:hidden;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  /* ===== App shell: mobile-first portrait, centered on desktop ===== */
+  #app{
+    position:relative;
+    width:100%;
+    max-width:460px;
+    height:100%;
+    margin:0 auto;
+    display:flex;
+    flex-direction:column;
+    background:#5ec0e6;
+    overflow:hidden;
+    box-shadow:0 0 40px rgba(0,0,0,.5);
+  }
+
+  /* Sky background layers */
+  #sky{position:absolute; inset:0; z-index:0; overflow:hidden;
+    background:linear-gradient(#7fd2f0 0%, #9adcf2 40%, #cdeefb 75%, #e8f7d4 100%);}
+  #sky .sun{position:absolute; top:60px; right:26px; width:54px;height:54px;border-radius:50%;
+    background:radial-gradient(circle at 40% 40%, #fff6c9, #ffd84d 60%, #ffb300);
+    box-shadow:0 0 30px #ffe08a;}
+  #sky .cloud{position:absolute; background:#fff; border-radius:40px; opacity:.85;
+    box-shadow:24px 6px 0 6px #fff, 54px 0 0 -2px #fff;}
+  .cloud.c1{top:120px;left:-60px;width:46px;height:22px;animation:drift 38s linear infinite;}
+  .cloud.c2{top:230px;left:-80px;width:36px;height:18px;animation:drift 52s linear infinite 6s;}
+  .cloud.c3{top:360px;left:-70px;width:40px;height:20px;animation:drift 46s linear infinite 14s;}
+  @keyframes drift{from{transform:translateX(0);}to{transform:translateX(560px);}}
+
+  /* ===== Top bar ===== */
+  #topbar{
+    position:relative; z-index:5;
+    flex:0 0 auto;
+    background:linear-gradient(#3a3357,#2b2440);
+    color:#fff;
+    padding:9px 10px 10px;
+    box-shadow:0 3px 0 rgba(0,0,0,.25);
+  }
+  #title{font-family:var(--pixel); font-size:11px; letter-spacing:1px; color:#ffe08a;
+    display:flex; align-items:center; gap:6px; margin-bottom:8px;}
+  #title .sub{font-family:var(--body); font-weight:800; font-size:11px; color:#b9b2d6; margin-left:auto;}
+  #title .menu{cursor:pointer; font-size:15px; line-height:1; padding:2px 4px;}
+  .stats{display:flex; gap:6px;}
+  .stat{
+    flex:1; background:rgba(255,255,255,.08); border-radius:10px; padding:6px 4px;
+    display:flex; flex-direction:column; align-items:center; gap:1px;
+    border:1px solid rgba(255,255,255,.08);
+  }
+  .stat .v{font-family:var(--pixel); font-size:10px;}
+  .stat .l{font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:#aaa3c8;}
+  .stat.coin .v{color:var(--coin);}
+  .stat.bux .v{color:var(--bux);}
+  .stat .v.bump{animation:bump .3s ease;}
+  @keyframes bump{0%{transform:scale(1);}40%{transform:scale(1.28);}100%{transform:scale(1);}}
+
+  /* ===== Tower viewport ===== */
+  #viewport{
+    position:relative; z-index:2;
+    flex:1 1 auto;
+    overflow-y:auto;
+    overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;
+    scroll-behavior:smooth;
+  }
+  #tower{position:relative; padding:14px 10px 22px 38px; min-height:100%;
+    display:flex; flex-direction:column; justify-content:flex-end;}
+  /* elevator shaft */
+  #shaft{position:absolute; left:10px; top:14px; bottom:22px; width:22px;
+    background:repeating-linear-gradient(#4b4368 0 14px,#403a5c 14px 28px);
+    border-radius:6px; box-shadow:inset 0 0 0 2px #322c4a; z-index:1;}
+  #elevcar{position:absolute; left:11px; width:20px; height:30px; z-index:3;
+    background:linear-gradient(#ffe08a,#f5b700); border:2px solid #7a5a00; border-radius:5px;
+    transition:bottom .9s cubic-bezier(.4,1.2,.5,1); box-shadow:0 2px 0 rgba(0,0,0,.25);
+    display:flex; align-items:center; justify-content:center; font-size:11px;}
+  #floors{position:relative; z-index:2; display:flex; flex-direction:column-reverse; gap:8px;}
+
+  /* ===== Floor card ===== */
+  .floor{
+    position:relative;
+    background:var(--panel);
+    border-radius:12px;
+    border:2px solid var(--panel-line);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .floor.anim{animation:floorIn .35s ease;}
+  @keyframes floorIn{from{transform:translateY(14px) scale(.96);opacity:0;}to{transform:none;opacity:1;}}
+  .floor .fhead{
+    display:flex; align-items:center; gap:6px;
+    padding:6px 8px; color:#fff; font-weight:900;
+  }
+  .floor .fhead .badge{font-family:var(--pixel); font-size:8px; background:rgba(0,0,0,.22);
+    padding:3px 5px; border-radius:5px;}
+  .floor .fhead .emoji{font-size:15px;}
+  .floor .fhead .fname{font-size:13px; font-weight:900; line-height:1;}
+  .floor .fhead .ftag{font-size:9px; font-weight:800; opacity:.85; margin-left:auto; text-transform:uppercase; letter-spacing:.5px;}
+
+  /* Lobby */
+  .lobby .body{padding:10px; display:flex; align-items:center; gap:10px;
+    background:linear-gradient(#fff,#fbf6e8);}
+  .lobby .doors{font-size:26px;}
+  .lobby .lobtxt{font-size:12px; font-weight:800; color:#6b6385; line-height:1.3;}
+  .lobby .lobtxt b{color:var(--ink);}
+
+  /* Residential */
+  .res .fhead{background:linear-gradient(#8d6cd6,#7a57c9);}
+  .res .body{padding:9px 10px; background:linear-gradient(#fbf9ff,#f3edff);}
+  .res .occ{font-size:10px; font-weight:800; color:#7a6aa8; margin-bottom:7px;}
+  .bits{display:flex; gap:7px; flex-wrap:wrap;}
+  .bit{width:30px; text-align:center;}
+  .bit .av{width:26px;height:26px;border-radius:50%; margin:0 auto; display:flex;align-items:center;justify-content:center;
+    color:#fff; font-weight:900; font-size:11px; box-shadow:0 2px 0 rgba(0,0,0,.18); border:2px solid rgba(255,255,255,.6);}
+  .bit .nm{font-size:8px; font-weight:800; color:#857aa6; margin-top:2px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;}
+  .bit.empty .av{background:repeating-linear-gradient(45deg,#e9e2f5,#e9e2f5 4px,#f3eeff 4px,#f3eeff 8px);
+    color:#c3b8de; border-style:dashed;}
+  .bit .job{font-size:8px;}
+
+  /* Commercial */
+  .com .body{padding:8px 9px 9px; background:linear-gradient(#fffefa,#fff8ea);}
+  .employees{display:flex; gap:6px; margin-bottom:8px; align-items:center;}
+  .employees .lab{font-size:9px; font-weight:900; color:#9a8f6f; text-transform:uppercase; letter-spacing:.5px;}
+  .eslot{width:28px;height:28px;border-radius:8px; cursor:pointer; display:flex;align-items:center;justify-content:center;
+    font-weight:900; color:#fff; font-size:11px; position:relative; border:2px solid rgba(255,255,255,.55);
+    box-shadow:0 2px 0 rgba(0,0,0,.15);}
+  .eslot.empty{background:#efe7d2; color:#bcae86; border:2px dashed #d3c39a; box-shadow:none;}
+  .eslot .star{position:absolute; top:-7px; right:-6px; font-size:11px;}
+  .prods{display:flex; flex-direction:column; gap:6px;}
+  .prod{display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center;}
+  .prod .pn{font-size:10px; font-weight:900; color:#6f6750; grid-column:1; display:flex; gap:5px; align-items:baseline;}
+  .prod .pn .price{font-size:9px; color:#b6a87f; font-weight:800;}
+  .bar{grid-column:1; height:11px; background:#ece2cc; border-radius:6px; overflow:hidden; position:relative;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.12);}
+  .bar .fill{height:100%; border-radius:6px; transition:width .12s linear; background:linear-gradient(#8ed16b,#5fb83f);}
+  .bar.low .fill{background:linear-gradient(#ffcf6b,#ff9d3f);}
+  .bar.out .fill{background:linear-gradient(#ff8a8a,#f15a5a);}
+  .bar .num{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:8px; font-weight:900; color:#5a5238; text-shadow:0 1px 0 rgba(255,255,255,.4);}
+  .prod .act{grid-row:1 / span 2; grid-column:2; align-self:center;}
+
+  .btn{font-family:var(--body); font-weight:900; border:none; cursor:pointer; border-radius:9px;
+    padding:7px 10px; font-size:11px; color:#fff; box-shadow:0 3px 0 rgba(0,0,0,.18);
+    transition:transform .06s, box-shadow .06s; white-space:nowrap;}
+  .btn:active{transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.18);}
+  .btn.green{background:#4caf50;} .btn.blue{background:#3b9ae1;} .btn.amber{background:#f0a830;}
+  .btn.grey{background:#b9b09a;} .btn.purple{background:#8d6cd6;} .btn.pink{background:#e1689a;}
+  .btn.sm{padding:5px 8px; font-size:10px; border-radius:7px;}
+  .btn.bux{background:linear-gradient(#5fd4bb,#36b89c); color:#04382f;}
+  .btn:disabled{filter:grayscale(.5) brightness(.95); opacity:.7;}
+  .restocking{display:flex; flex-direction:column; align-items:flex-end; gap:3px; min-width:84px;}
+  .restocking .rbar{width:80px;height:8px;background:#e3d9bf;border-radius:5px;overflow:hidden;}
+  .restocking .rbar i{display:block;height:100%;background:linear-gradient(#7fc7ff,#3b9ae1);}
+  .restocking .rt{font-size:9px;font-weight:900;color:#7d8aa0;}
+
+  /* Construction */
+  .build .fhead{background:linear-gradient(#c9a23c,#a6831f);}
+  .build .body{padding:12px 10px; text-align:center; background:repeating-linear-gradient(45deg,#fff7df,#fff7df 10px,#ffeeb6 10px,#ffeeb6 20px);}
+  .build .hard{font-size:24px;}
+  .build .ctxt{font-size:11px;font-weight:900;color:#8a6d12;margin:4px 0 8px;}
+  .build .cbar{height:12px;background:#e6d28f;border-radius:6px;overflow:hidden;max-width:200px;margin:0 auto;}
+  .build .cbar i{display:block;height:100%;background:linear-gradient(#ffd24d,#f0a830);}
+
+  /* ===== VIP banner ===== */
+  #vipbar{flex:0 0 auto; z-index:6; display:none; align-items:center; gap:8px;
+    background:linear-gradient(#ffd36e,#f7b733); color:#5a3d00; padding:7px 10px; font-weight:900; font-size:11px;
+    box-shadow:0 -2px 0 rgba(0,0,0,.12);}
+  #vipbar.show{display:flex; animation:slideup .3s ease;}
+  @keyframes slideup{from{transform:translateY(100%);}to{transform:none;}}
+  #vipbar .vi{font-size:18px;}
+  #vipbar .vt{line-height:1.2;}
+  #vipbar .vt small{display:block; font-weight:800; opacity:.8; font-size:9px;}
+
+  /* ===== Footer ===== */
+  #footer{flex:0 0 auto; z-index:6; display:flex; gap:8px; padding:9px 10px;
+    background:linear-gradient(#3a3357,#2b2440); box-shadow:0 -3px 0 rgba(0,0,0,.25);}
+  #footer .btn{flex:1; padding:11px; font-size:12px;}
+
+  /* ===== Floating coin pops ===== */
+  #fx{position:absolute; inset:0; z-index:20; pointer-events:none; overflow:hidden;}
+  .pop{position:absolute; font-family:var(--pixel); font-size:9px; color:#2e7d1e;
+    text-shadow:0 1px 0 #fff,0 0 4px #fff; animation:popup 1s ease forwards; font-weight:900;}
+  @keyframes popup{0%{transform:translateY(0) scale(.7);opacity:0;}20%{opacity:1;transform:translateY(-6px) scale(1);}
+    100%{transform:translateY(-32px) scale(1);opacity:0;}}
+
+  /* ===== Toasts ===== */
+  #toasts{position:absolute; left:0; right:0; bottom:64px; z-index:40; display:flex; flex-direction:column;
+    align-items:center; gap:6px; pointer-events:none;}
+  .toast{background:#2b2440; color:#fff; font-weight:800; font-size:12px; padding:8px 14px; border-radius:20px;
+    box-shadow:0 4px 12px rgba(0,0,0,.35); animation:toastIn .25s ease, toastOut .3s ease 2.2s forwards; max-width:88%;
+    border:1px solid rgba(255,255,255,.15);}
+  @keyframes toastIn{from{transform:translateY(10px);opacity:0;}to{transform:none;opacity:1;}}
+  @keyframes toastOut{to{transform:translateY(-6px);opacity:0;}}
+
+  /* ===== Modal ===== */
+  #modal-root{position:absolute; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:16px;}
+  #modal-root.show{display:flex;}
+  .backdrop{position:absolute; inset:0; background:rgba(20,16,40,.6); backdrop-filter:blur(2px);}
+  .modal{position:relative; width:100%; max-width:380px; max-height:84%; overflow-y:auto;
+    background:var(--panel); border-radius:16px; border:3px solid #e7dcc4; box-shadow:0 14px 0 rgba(0,0,0,.25);
+    animation:modalIn .25s ease;}
+  @keyframes modalIn{from{transform:scale(.9) translateY(14px);opacity:0;}to{transform:none;opacity:1;}}
+  .modal .mhead{font-family:var(--pixel); font-size:11px; color:var(--ink); padding:14px 14px 4px;
+    display:flex; align-items:center; gap:8px;}
+  .modal .mhead .x{margin-left:auto; cursor:pointer; font-size:18px; color:#b3a98c;}
+  .modal .msub{font-size:11px; font-weight:800; color:#8d8366; padding:0 14px 8px;}
+  .modal .mbody{padding:4px 14px 16px;}
+
+  .pick{display:flex; align-items:center; gap:10px; padding:9px; border-radius:11px; border:2px solid #ece3cf;
+    margin-bottom:8px; cursor:pointer; background:#fffdf6; transition:transform .06s;}
+  .pick:active{transform:scale(.98);}
+  .pick.dis{opacity:.5; cursor:not-allowed;}
+  .pick .pemoji{font-size:22px; width:30px; text-align:center;}
+  .pick .pinfo{flex:1; line-height:1.25;}
+  .pick .pinfo .pt{font-weight:900; font-size:13px;}
+  .pick .pinfo .pd{font-size:10px; font-weight:700; color:#8d8366;}
+  .pick .pcost{font-family:var(--pixel); font-size:9px; text-align:right; white-space:nowrap;}
+  .pick .pcost.coin{color:#d89b00;}
+
+  .hirerow{display:flex; align-items:center; gap:9px; padding:8px; border-radius:11px; border:2px solid #ece3cf;
+    margin-bottom:7px; background:#fffdf6;}
+  .hirerow .av{width:30px;height:30px;border-radius:50%; display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:900;font-size:12px; border:2px solid rgba(255,255,255,.6); flex:0 0 auto;}
+  .hirerow .hi{flex:1; line-height:1.25; min-width:0;}
+  .hirerow .hi .hn{font-weight:900; font-size:12px;}
+  .hirerow .hi .hd{font-size:10px; font-weight:700; color:#8d8366; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .hirerow .skill{font-family:var(--pixel); font-size:8px; padding:3px 5px; border-radius:5px; background:#eef6e6; color:#4f8a36;}
+  .empty-note{font-size:12px; font-weight:800; color:#9a906f; text-align:center; padding:18px 6px;}
+
+  .help h3{font-family:var(--pixel); font-size:10px; margin:14px 0 6px;}
+  .help p, .help li{font-size:12px; font-weight:700; color:#5d5640; line-height:1.5;}
+  .help ul{padding-left:18px; margin:4px 0;}
+  .coinico{color:#d89b00;} .buxico{color:#1f9d84;}
+
+  /* scrollbars (desktop) */
+  #viewport::-webkit-scrollbar,.modal::-webkit-scrollbar{width:8px;}
+  #viewport::-webkit-scrollbar-thumb,.modal::-webkit-scrollbar-thumb{background:rgba(0,0,0,.18);border-radius:8px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sky">
+    <div class="sun"></div>
+    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  </div>
+
+  <header id="topbar">
+    <div id="title">🏙️ POCKET TOWER <span class="sub" id="floorsub"></span><span class="menu" data-act="menu">☰</span></div>
+    <div class="stats">
+      <div class="stat coin"><div class="v" id="coinv">$0</div><div class="l">Coins</div></div>
+      <div class="stat bux"><div class="v" id="buxv">0</div><div class="l">Tower Bux</div></div>
+      <div class="stat"><div class="v" id="popv">0</div><div class="l">Bitizens</div></div>
+      <div class="stat"><div class="v" id="jobv">0</div><div class="l">Jobs</div></div>
+    </div>
+  </header>
+
+  <div id="viewport">
+    <div id="tower">
+      <div id="shaft"></div>
+      <div id="elevcar">🛗</div>
+      <div id="floors"></div>
+    </div>
+  </div>
+
+  <div id="vipbar"></div>
+
+  <footer id="footer">
+    <button class="btn green" data-act="build">🏗️ Build Floor</button>
+    <button class="btn blue" data-act="help">❔ How to Play</button>
+  </footer>
+
+  <div id="fx"></div>
+  <div id="toasts"></div>
+  <div id="modal-root"><div class="backdrop" data-act="close"></div></div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   POCKET TOWER — a Tiny Tower-style idle tower builder
+   Single-file vanilla JS. State lives in localStorage.
+   ============================================================ */
+
+// ---------- Constants ----------
+const CATEGORIES = {
+  Food:       { color:'#ff7043', emoji:'🍔', stores:['Burger Joint','Sushi Bar','Pizzeria','Taco Stand','Donut Shop','Ramen House','Coffee Shop','Ice Cream Parlor'] },
+  Retail:     { color:'#3b9ae1', emoji:'🛍️', stores:['Book Store','Toy Shop','Record Store','Boutique','Sneaker Spot','Comic Shop','Plant Shop','Pet Store'] },
+  Service:    { color:'#52b46a', emoji:'🔧', stores:['Barber Shop','Laundromat','Bank','Travel Agency','Tattoo Parlor','Bike Repair','Print Shop','Day Spa'] },
+  Recreation: { color:'#a368d8', emoji:'🎮', stores:['Arcade','Cinema','Gym','Bowling Alley','Karaoke Bar','Mini Golf','Pool Hall','Dance Studio'] },
+  Creative:   { color:'#f0a52e', emoji:'🎨', stores:['Art Gallery','Music Studio','Photo Studio','Design Loft','Pottery Studio','Film Lab','Sign Shop','Game Studio'] },
+};
+const CAT_KEYS = Object.keys(CATEGORIES);
+const PRODUCTS = {
+  Food:       ['Snacks','Combo Meals','Chef Specials'],
+  Retail:     ['Basics','Bestsellers','Designer'],
+  Service:    ['Walk-ins','Appointments','VIP Service'],
+  Recreation: ['Tokens','Day Passes','Season Passes'],
+  Creative:   ['Prints','Originals','Commissions'],
+};
+const FIRST = ['Max','Lily','Sam','Zoe','Leo','Mia','Eli','Ava','Finn','Ivy','Jax','Nora','Theo','Hazel','Milo','Ruby','Owen','Cleo','Kai','Rosa','Dex','June','Pip','Wren','Bo','Tess','Rex','Skye','Ned','Fern','Gus','Nova','Cy','Daisy','Hugo','Echo'];
+const LAST = ['Pixel','Stone','Berry','Frost','Vale','Quartz','Bloom','Vex','Reed','Moss','Lark','Dune','Nook','Bumble','Sprout','Pebble','Wick','Cobb','Flint','Marsh','Plum','Snap','Holt','Birch','Drift','Gale','Penny','Clove','Tate','Sol'];
+const AVATAR_COLORS = ['#ff7043','#3b9ae1','#52b46a','#a368d8','#f0a52e','#e1689a','#26a69a','#7e57c2','#ec407a','#5c9e3a','#ff8f00','#29b6c6'];
+
+const RES_CAP = 5;
+const SAVE_KEY = 'pocketTower_v1';
+const OFFLINE_CAP = 8*3600;     // seconds of offline progress credited
+const MAX_DT = 1.0;             // clamp big frame gaps (and throttled background ticks)
+const TICK_MS = 120;            // sim/render cadence (~8fps)
+
+// ---------- Helpers ----------
+const $ = s => document.querySelector(s);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const rint = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const clamp = (n,a,b) => Math.max(a, Math.min(b,n));
+function fmt(n){
+  n = Math.floor(n);
+  if(n < 1e4) return n.toLocaleString('en-US');
+  if(n < 1e6) return Math.floor(n/100)/10 >= 1000 ? Math.round(n/1000)+'K' : (n/1000).toFixed(1).replace(/\.0$/,'')+'K';
+  if(n < 1e9) return (n/1e6).toFixed(n<1e7?2:1).replace(/\.0$/,'')+'M';
+  return (n/1e9).toFixed(2)+'B';
+}
+const $coin = n => '$'+fmt(n);
+
+// ---------- State ----------
+let state;
+let lastT = performance.now();
+let saveAcc = 0;
+let elevBusy = false;
+
+function newGame(){
+  state = {
+    coins: 8000, bux: 8,
+    floors: [], bitizens: [],
+    nextFloorId: 1, nextBitId: 1,
+    lastSeen: Date.now(),
+    vip: null, vipTimer: 45, residentTimer: 4,
+    totalEarned: 0, built: 0,
+  };
+  // starter tower
+  state.floors.push(mkLobby());
+  const res = addFloorInstant('residential');
+  const shop = addFloorInstant('commercial','Food');
+  // three starter residents, one already employed in the shop
+  for(let i=0;i<3;i++){
+    const b = mkBitizen();
+    b.home = res.id; res.residents.push(b.id);
+    state.bitizens.push(b);
+  }
+  const worker = state.bitizens[0];
+  worker.job = { floorId: shop.id, slot: 0 };
+  shop.employees[0] = worker.id;
+  shop.products[0].stock = shop.products[0].max;      // pre-stock tier 1 so coins start flowing
+  shop.products[1].stock = Math.floor(shop.products[1].max*0.5);
+  state.floors.forEach(f=> f._anim = true);           // cascade-in on first boot
+}
+
+// ---------- Factories ----------
+function mkLobby(){ return { id: state.nextFloorId++, kind:'lobby', level:0, name:'Lobby' }; }
+
+function mkProducts(cat, level){
+  const names = PRODUCTS[cat];
+  const maxArr = [60,120,240], baseProfit = [3,8,20], timeArr = [8,20,45];
+  const fm = 1 + level*0.12;
+  return names.map((nm,i)=>{
+    const price = Math.max(2, Math.round(baseProfit[i]*2*fm));
+    const max = maxArr[i];
+    return { name:nm, tier:i, max, stock:0, price,
+             restockCost: Math.round(price*max*0.45), time:timeArr[i],
+             restocking:false, restockEnd:0, _rev:0, _popT:0 };
+  });
+}
+function mkBitizen(){
+  const skills = {};
+  CAT_KEYS.forEach(c => skills[c] = rint(1,9));
+  const dc = pick(CAT_KEYS);
+  return {
+    id: state.nextBitId++,
+    name: pick(FIRST)+' '+pick(LAST),
+    skills, dream:{ category:dc, store:pick(CATEGORIES[dc].stores) },
+    home:null, job:null, dreamDone:false,
+    color: pick(AVATAR_COLORS),
+  };
+}
+function mkFloor(kind, category, level){
+  const f = { id: state.nextFloorId++, kind, level };
+  if(kind==='residential'){ f.name='Apartments'; f.residents=[]; }
+  if(kind==='commercial'){
+    f.category = category;
+    f.name = uniqueStoreName(category);
+    f.employees = [null,null,null];
+    f.products = mkProducts(category, level);
+  }
+  return f;
+}
+function uniqueStoreName(cat){
+  const used = new Set(state.floors.filter(f=>f.kind==='commercial').map(f=>f.name));
+  const opts = CATEGORIES[cat].stores.filter(s=>!used.has(s));
+  return (opts.length ? pick(opts) : pick(CATEGORIES[cat].stores));
+}
+function addFloorInstant(kind, category){
+  const level = state.floors.length;            // height above lobby
+  const f = mkFloor(kind, category, level);
+  if(kind!=='lobby') state.built++;
+  state.floors.push(f);
+  return f;
+}
+
+// ---------- Lookups ----------
+const bitById = id => state.bitizens.find(b=>b.id===id);
+const floorById = id => state.floors.find(f=>f.id===id);
+const housingCap = () => state.floors.filter(f=>f.kind==='residential').length*RES_CAP;
+const housed = () => state.bitizens.filter(b=>b.home!=null).length;
+const jobSlotsTotal = () => state.floors.filter(f=>f.kind==='commercial' && !f.constructing).length*3;
+const jobsFilled = () => state.bitizens.filter(b=>b.job!=null).length;
+const buildCost = () => 1500 + state.built*2000;
+const isBuilding = () => state.floors.some(f=>f.constructing);
+
+function empSkill(f){ return f.employees.filter(Boolean).reduce((s,id)=> s + (bitById(id)?.skills[f.category]||0), 0); }
+function restockPrice(f,p){
+  const disc = Math.min(0.5, empSkill(f)/27*0.5);
+  return Math.round(p.restockCost*(1-disc));
+}
+
+// ============================================================
+//  GAME LOOP
+// ============================================================
+// Driven by setInterval (not rAF) so the idle simulation keeps running when the
+// tab is hidden / unfocused — rAF is fully suspended for background tabs.
+function tick(){
+  const now = performance.now();
+  let dt = (now - lastT)/1000; lastT = now;
+  if(dt > MAX_DT) dt = MAX_DT;
+  update(dt);
+  render();
+  saveAcc += dt;
+  if(saveAcc >= 3){ saveGame(); saveAcc = 0; }
+}
+
+function update(dt){
+  const now = Date.now();
+  for(const f of state.floors){
+    // construction
+    if(f.constructing){
+      if(now >= f.buildEnd){ finishBuild(f); }
+      continue;
+    }
+    if(f.kind!=='commercial') continue;
+    // restock completion
+    for(const p of f.products){
+      if(p.restocking && now >= p.restockEnd){
+        p.restocking = false; p.stock = p.max;
+        if(Math.random() < 0.05){ state.bux++; toast('📦 Restock bonus! +1 Bux'); }
+      }
+    }
+    // sales (needs at least one employee)
+    const emp = f.employees.filter(Boolean).length;
+    if(emp === 0) continue;
+    const boost = 1 + empSkill(f)/60;
+    for(const p of f.products){
+      if(p.stock <= 0 || p.restocking) continue;
+      const baseRate = [1.4,0.9,0.55][p.tier];
+      const rate = baseRate*(0.5+0.5*emp)*boost;        // units / sec
+      const sold = Math.min(p.stock, rate*dt);
+      p.stock -= sold;
+      const rev = sold*p.price;
+      state.coins += rev; state.totalEarned += rev; p._rev += rev;
+    }
+  }
+
+  // new residents arrive into vacant housing
+  state.residentTimer -= dt;
+  if(state.residentTimer <= 0){
+    state.residentTimer = 9 + Math.random()*5;
+    if(housed() < housingCap()){
+      const home = state.floors.find(f=>f.kind==='residential' && f.residents.length < RES_CAP);
+      if(home){
+        const b = mkBitizen(); b.home = home.id; home.residents.push(b.id);
+        state.bitizens.push(b);
+        needStructRender = true;        // redraw the apartment so the newcomer shows
+        toast('🛗 '+b.name+' moved in!');
+      }
+    }
+  }
+
+  // VIP visitor events
+  state.vipTimer -= dt;
+  if(state.vipTimer <= 0 && !state.vip && !elevBusy){
+    state.vipTimer = 35 + Math.random()*30;
+    spawnVip();
+  }
+}
+
+function finishBuild(f){
+  f.constructing = false;
+  f._anim = true;
+  if(f.kind==='commercial') toast('✅ '+f.name+' is open! Stock it & hire staff.');
+  else toast('✅ New apartments ready! Bitizens will move in.');
+  needStructRender = true;
+}
+
+// ============================================================
+//  ACTIONS
+// ============================================================
+function startBuild(kind, category){
+  if(isBuilding()){ toast('⏳ Finish the current floor first'); return; }
+  const cost = buildCost();
+  if(state.coins < cost){ toast('Not enough coins ('+$coin(cost)+')'); return; }
+  state.coins -= cost;
+  const level = state.floors.length;
+  const f = mkFloor(kind, category, level);
+  f.constructing = true;
+  f._anim = true;
+  const dur = Math.min(7 + state.built*1.2, 35);       // seconds
+  f.buildDur = dur; f.buildEnd = Date.now() + dur*1000;
+  state.built++;
+  state.floors.push(f);
+  needStructRender = true;
+  closeModal();
+  toast('🏗️ Building '+(kind==='residential'?'Apartments':f.name)+'…');
+  // scroll to the top (new floor)
+  setTimeout(()=> $('#viewport').scrollTo({top:0, behavior:'smooth'}), 60);
+}
+
+function speedBuild(fid){
+  const f = floorById(fid); if(!f || !f.constructing) return;
+  const left = Math.max(0,(f.buildEnd-Date.now())/1000);
+  const cost = Math.max(1, Math.ceil(left/12));
+  if(state.bux < cost){ toast('Need '+cost+' Bux to skip'); return; }
+  state.bux -= cost; finishBuild(f);
+}
+
+function doRestock(fid, idx){
+  const f = floorById(fid); const p = f.products[idx];
+  if(p.restocking){ return; }
+  const cost = restockPrice(f,p);
+  if(state.coins < cost){ toast('Not enough coins to restock'); return; }
+  state.coins -= cost;
+  p.restocking = true; p.restockEnd = Date.now() + p.time*1000;
+}
+function speedRestock(fid, idx){
+  const f = floorById(fid); const p = f.products[idx];
+  if(!p.restocking) return;
+  const left = Math.max(0,(p.restockEnd-Date.now())/1000);
+  const cost = Math.max(1, Math.ceil(left/20));
+  if(state.bux < cost){ toast('Need '+cost+' Bux to skip'); return; }
+  state.bux -= cost; p.restocking=false; p.stock=p.max;
+}
+
+function assignWorker(fid, slot, bid){
+  const f = floorById(fid); const b = bitById(bid);
+  if(!f || !b || b.job) return;
+  f.employees[slot] = bid; b.job = { floorId:fid, slot };
+  if(!b.dreamDone && b.dream.category===f.category && b.dream.store===f.name){
+    b.dreamDone = true; state.bux += 2;
+    toast('⭐ '+b.name+' got their DREAM JOB! +2 Bux');
+  } else {
+    toast('💼 '+b.name+' hired');
+  }
+  needStructRender = true; closeModal();
+}
+function fireWorker(fid, slot){
+  const f = floorById(fid); const bid = f.employees[slot];
+  if(bid!=null){ const b = bitById(bid); if(b) b.job = null; }
+  f.employees[slot] = null; needStructRender = true;
+}
+
+function spawnVip(){
+  const targets = state.floors.filter(f=>!f.constructing && f.kind!=='lobby');
+  if(!targets.length) return;
+  const dest = pick(targets);
+  const reward = 120 + dest.level*45 + rint(0,80);
+  state.vip = { floorId:dest.id, reward, bux: Math.random()<0.35?1:0 };
+  renderVip();
+}
+function deliverVip(){
+  if(!state.vip || elevBusy) return;
+  const v = state.vip; const f = floorById(v.floorId);
+  elevBusy = true;
+  $('#vipbar').classList.remove('show');
+  moveElevatorTo(f.id, ()=>{
+    state.coins += v.reward; state.totalEarned += v.reward;
+    if(v.bux){ state.bux += v.bux; }
+    spawnPopAtFloor(f.id, '+'+$coin(v.reward)+(v.bux?'  +'+v.bux+'🪙':''));
+    toast('🛎️ VIP delivered to '+(f.name||('Floor '+f.level))+'! +'+$coin(v.reward));
+    state.vip = null; elevBusy = false;
+    renderVip();
+    // return car to lobby after a beat
+    setTimeout(()=> moveElevatorTo(state.floors[0].id), 700);
+  });
+}
+
+// ============================================================
+//  ELEVATOR
+// ============================================================
+function moveElevatorTo(fid, cb){
+  const node = $('#floors [data-floor="'+fid+'"]');
+  const car = $('#elevcar');
+  if(!node){ if(cb) cb(); return; }
+  const floorsEl = $('#floors');
+  // bottom offset of the floor within #floors, mapped to car's "bottom"
+  const fb = floorsEl.offsetHeight - (node.offsetTop + node.offsetHeight);
+  const center = fb + node.offsetHeight/2 - 15;
+  car.style.bottom = Math.max(0, center)+'px';
+  if(cb) setTimeout(cb, 950);
+}
+
+// ============================================================
+//  RENDERING
+// ============================================================
+let needStructRender = true;
+let prevCoinTxt = '', prevBuxTxt = '';
+
+function render(){
+  renderTopbar();
+  renderFloors();        // updates dynamic bits; full rebuild when structure changed
+  emitPops();
+}
+
+function renderTopbar(){
+  const c = $coin(state.coins), b = ''+Math.floor(state.bux);
+  const cv = $('#coinv'), bv = $('#buxv');
+  if(c!==prevCoinTxt){ cv.textContent=c; bumpEl(cv); prevCoinTxt=c; }
+  if(b!==prevBuxTxt){ bv.textContent=b; bumpEl(bv); prevBuxTxt=b; }
+  $('#popv').textContent = housed()+'/'+housingCap();
+  $('#jobv').textContent = jobsFilled()+'/'+jobSlotsTotal();
+  $('#floorsub').textContent = (state.floors.length-1)+' floors';
+}
+function bumpEl(el){ el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+
+function renderFloors(){
+  if(needStructRender){
+    $('#floors').innerHTML = state.floors.map(floorHTML).join('');
+    state.floors.forEach(f=> f._anim = false);   // entrance animation plays once
+    needStructRender = false;
+    // keep elevator parked sensibly after a rebuild
+    if(!elevBusy) requestAnimationFrame(()=> moveElevatorTo(state.floors[0].id));
+  } else {
+    // light update: bars + timers only
+    for(const f of state.floors){
+      if(f.kind!=='commercial' || f.constructing) continue;
+      const node = $('#floors [data-floor="'+f.id+'"]');
+      if(!node) continue;
+      f.products.forEach((p,i)=>{
+        const bar = node.querySelector('[data-bar="'+i+'"]');
+        if(bar) updateBar(bar, p);
+        const act = node.querySelector('[data-actcell="'+i+'"]');
+        if(act){ const html = prodActionHTML(f,p,i); if(act.innerHTML!==html) act.innerHTML = html; }
+      });
+    }
+    // construction progress
+    for(const f of state.floors){
+      if(!f.constructing) continue;
+      const node = $('#floors [data-floor="'+f.id+'"]');
+      if(!node) continue;
+      const left = Math.max(0,(f.buildEnd-Date.now())/1000);
+      const pct = clamp(1-left/f.buildDur,0,1)*100;
+      const bar = node.querySelector('.cbar i'); if(bar) bar.style.width = pct+'%';
+      const t = node.querySelector('.ctxt'); if(t) t.innerHTML = 'Building… '+Math.ceil(left)+'s &nbsp; <span style="color:#1f9d84">(Skip '+Math.max(1,Math.ceil(left/12))+'🪙)</span>';
+    }
+  }
+}
+
+// Inline bar markup — rendered correct on the structural pass so there is never
+// an empty-width (defaults-to-100%) frame before the next light update.
+function barHTML(p,i){
+  const pct = p.max ? p.stock/p.max*100 : 0;
+  const cls = pct<=0.5 ? ' out' : (pct<25 ? ' low' : '');
+  const num = p.restocking ? 'restocking…' : Math.ceil(p.stock)+' / '+p.max;
+  return `<div class="bar${cls}" data-bar="${i}"><div class="fill" style="width:${pct}%"></div><div class="num">${num}</div></div>`;
+}
+function updateBar(bar, p){
+  const pct = p.max ? p.stock/p.max*100 : 0;
+  const fill = bar.querySelector('.fill');
+  fill.style.width = pct+'%';
+  bar.classList.toggle('low', pct>0 && pct<25);
+  bar.classList.toggle('out', pct<=0.5);
+  const num = bar.querySelector('.num');
+  num.textContent = p.restocking ? 'restocking…' : Math.ceil(p.stock)+' / '+p.max;
+}
+
+function floorHTML(f){
+  if(f.constructing) return constructionHTML(f);
+  if(f.kind==='lobby') return lobbyHTML(f);
+  if(f.kind==='residential') return residentialHTML(f);
+  return commercialHTML(f);
+}
+
+function lobbyHTML(f){
+  return `<div class="floor lobby${animCls(f)}" data-floor="${f.id}">
+    <div class="fhead" style="background:linear-gradient(#5b6b8c,#46546f)">
+      <span class="emoji">🏛️</span><span class="fname">Lobby</span>
+      <span class="ftag">ground floor</span>
+    </div>
+    <div class="body">
+      <div class="doors">🚪</div>
+      <div class="lobtxt">Welcome to <b>Pocket Tower</b>!<br>Tap <b>Build Floor</b> to grow your tower upward.</div>
+    </div>
+  </div>`;
+}
+
+function residentialHTML(f){
+  const slots = [];
+  for(let i=0;i<RES_CAP;i++){
+    const id = f.residents[i];
+    if(id!=null){
+      const b = bitById(id);
+      const jobIco = b.job ? '💼' : '🛌';
+      slots.push(`<div class="bit"><div class="av" style="background:${b.color}">${initials(b.name)}</div>
+        <div class="nm">${b.name.split(' ')[0]}</div><div class="job">${jobIco}</div></div>`);
+    } else {
+      slots.push(`<div class="bit empty"><div class="av">+</div><div class="nm">vacant</div></div>`);
+    }
+  }
+  return `<div class="floor res${animCls(f)}" data-floor="${f.id}">
+    <div class="fhead"><span class="emoji">🏠</span><span class="fname">Apartments</span>
+      <span class="badge">${f.level}F</span><span class="ftag">${f.residents.length}/${RES_CAP} home</span></div>
+    <div class="body">
+      <div class="occ">Residents live here and can work jobs in your shops.</div>
+      <div class="bits">${slots.join('')}</div>
+    </div>
+  </div>`;
+}
+
+function commercialHTML(f){
+  const cat = CATEGORIES[f.category];
+  // employee slots
+  const eslots = f.employees.map((id,slot)=>{
+    if(id!=null){
+      const b = bitById(id);
+      const dream = (b.dream.category===f.category && b.dream.store===f.name);
+      return `<div class="eslot" style="background:${b.color}" data-act="fire" data-floor="${f.id}" data-slot="${slot}" title="${b.name} — tap to remove">
+        ${initials(b.name)}${dream?'<span class="star">⭐</span>':''}</div>`;
+    }
+    return `<div class="eslot empty" data-act="hire" data-floor="${f.id}" data-slot="${slot}" title="Hire a resident">+</div>`;
+  }).join('');
+  const prods = f.products.map((p,i)=>`
+    <div class="prod">
+      <div class="pn">${p.name} <span class="price">${$coin(p.price)}/ea</span></div>
+      ${barHTML(p,i)}
+      <div class="act" data-actcell="${i}">${prodActionHTML(f,p,i)}</div>
+    </div>`).join('');
+  const noStaff = f.employees.every(e=>e==null) ? `<span style="font-size:9px;font-weight:800;color:#c0392b;margin-left:auto">⚠ hire staff to sell</span>` : '';
+  return `<div class="floor com${animCls(f)}" data-floor="${f.id}">
+    <div class="fhead" style="background:linear-gradient(${shade(cat.color,12)},${cat.color})">
+      <span class="emoji">${cat.emoji}</span><span class="fname">${f.name}</span>
+      <span class="badge">${f.level}F</span><span class="ftag">${f.category}</span></div>
+    <div class="body">
+      <div class="employees"><span class="lab">Staff</span>${eslots}${noStaff}</div>
+      <div class="prods">${prods}</div>
+    </div>
+  </div>`;
+}
+
+function prodActionHTML(f,p,i){
+  if(p.restocking){
+    const left = Math.max(0,(p.restockEnd-Date.now())/1000);
+    const pct = clamp(1-left/p.time,0,1)*100;
+    return `<div class="restocking"><div class="rbar"><i style="width:${pct}%"></i></div>
+      <div class="rt">${Math.ceil(left)}s</div>
+      <button class="btn bux sm" data-act="speedrestock" data-floor="${f.id}" data-idx="${i}">Skip ${Math.max(1,Math.ceil(left/20))}🪙</button></div>`;
+  }
+  const cost = restockPrice(f,p);
+  const can = state.coins >= cost;
+  const cls = p.tier===0?'green':p.tier===1?'blue':'amber';
+  return `<button class="btn ${can?cls:'grey'} sm" data-act="restock" data-floor="${f.id}" data-idx="${i}">Restock ${$coin(cost)}</button>`;
+}
+
+function constructionHTML(f){
+  const left = Math.max(0,(f.buildEnd-Date.now())/1000);
+  const pct = clamp(1-left/f.buildDur,0,1)*100;
+  const label = f.kind==='residential' ? 'New Apartments' : (CATEGORIES[f.category].emoji+' '+f.name);
+  return `<div class="floor build${animCls(f)}" data-floor="${f.id}">
+    <div class="fhead"><span class="emoji">🏗️</span><span class="fname">Under Construction</span>
+      <span class="badge">${f.level}F</span><span class="ftag">${label}</span></div>
+    <div class="body">
+      <div class="hard">👷‍♂️🔨</div>
+      <div class="ctxt">Building… ${Math.ceil(left)}s</div>
+      <div class="cbar"><i style="width:${pct}%"></i></div>
+      <div style="margin-top:8px"><button class="btn bux sm" data-act="speedbuild" data-floor="${f.id}">Finish now (${Math.max(1,Math.ceil(left/12))}🪙)</button></div>
+    </div>
+  </div>`;
+}
+
+function animCls(f){ return f._anim ? ' anim' : ''; }
+function initials(name){ const p=name.split(' '); return (p[0][0]+(p[1]?p[1][0]:'')).toUpperCase(); }
+// lighten a hex color by mixing toward white
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16); let r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+  r=clamp(r,0,255);g=clamp(g,0,255);b=clamp(b,0,255);
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+
+// ---------- VIP banner ----------
+function renderVip(){
+  const bar = $('#vipbar');
+  if(!state.vip){ bar.classList.remove('show'); return; }
+  const f = floorById(state.vip.floorId);
+  const where = f.name || ('Floor '+f.level);
+  bar.innerHTML = `<span class="vi">🛎️</span>
+    <div class="vt">VIP wants to visit <b>${where}</b>!<small>Deliver for ${$coin(state.vip.reward)}${state.vip.bux?' + '+state.vip.bux+' Bux':''}</small></div>
+    <button class="btn amber sm" style="margin-left:auto" data-act="deliver">Deliver 🛗</button>`;
+  bar.classList.add('show');
+}
+
+// ---------- Coin pops ----------
+function emitPops(){
+  const now = Date.now();
+  for(const f of state.floors){
+    if(f.kind!=='commercial' || f.constructing) continue;
+    let total = 0, recent = 0;
+    for(const p of f.products){ total += p._rev; }
+    if(total <= 0) continue;
+    // throttle one pop per ~700ms per floor
+    if(!f._popT) f._popT = 0;
+    if(now - f._popT > 700){
+      spawnPopAtFloor(f.id, '+'+$coin(total));
+      f.products.forEach(p=> p._rev = 0);
+      f._popT = now;
+    }
+  }
+}
+function spawnPopAtFloor(fid, text){
+  const node = $('#floors [data-floor="'+fid+'"]');
+  if(!node) return;
+  const r = node.getBoundingClientRect();
+  const app = $('#app').getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.textContent = text;
+  el.style.left = (r.right - app.left - 86)+'px';
+  el.style.top  = (r.top - app.top + 6)+'px';
+  $('#fx').appendChild(el);
+  el.addEventListener('animationend', ()=> el.remove());
+}
+
+// ---------- Toasts ----------
+function toast(msg){
+  const el = document.createElement('div');
+  el.className='toast'; el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(()=> el.remove(), 2600);
+}
+
+// ============================================================
+//  MODALS
+// ============================================================
+function openModal(html){
+  const root = $('#modal-root');
+  let m = root.querySelector('.modal');
+  if(m) m.remove();
+  root.insertAdjacentHTML('beforeend', html);
+  root.classList.add('show');
+}
+function closeModal(){ $('#modal-root').classList.remove('show'); const m=$('#modal-root .modal'); if(m) m.remove(); }
+
+function openBuildModal(){
+  const cost = buildCost();
+  const can = state.coins >= cost && !isBuilding();
+  const note = isBuilding() ? '<div class="msub" style="color:#c0392b">⏳ A floor is already under construction.</div>'
+             : (state.coins<cost ? '<div class="msub" style="color:#c0392b">You need '+$coin(cost)+' to build.</div>' : '');
+  const res = `<div class="pick ${can?'':'dis'}" ${can?'data-act="pick" data-kind="residential"':''}>
+      <div class="pemoji">🏠</div>
+      <div class="pinfo"><div class="pt">Apartments</div><div class="pd">Houses ${RES_CAP} bitizens who can work your shops</div></div>
+      <div class="pcost coin">${$coin(cost)}</div></div>`;
+  const coms = CAT_KEYS.map(c=>{
+    const cat = CATEGORIES[c];
+    return `<div class="pick ${can?'':'dis'}" ${can?`data-act="pick" data-kind="commercial" data-cat="${c}"`:''}>
+      <div class="pemoji">${cat.emoji}</div>
+      <div class="pinfo"><div class="pt">${c} Shop</div><div class="pd">Sells ${PRODUCTS[c].join(', ')}</div></div>
+      <div class="pcost coin">${$coin(cost)}</div></div>`;
+  }).join('');
+  openModal(`<div class="modal"><div class="mhead">🏗️ Build a Floor <span class="x" data-act="close">✕</span></div>
+    <div class="msub">Choose what goes on floor ${state.floors.length}. Build cost rises as your tower grows.</div>
+    ${note}
+    <div class="mbody">${res}<div style="height:6px"></div>${coms}</div></div>`);
+}
+
+function openHireModal(fid, slot){
+  const f = floorById(fid);
+  const free = state.bitizens.filter(b=>b.home!=null && b.job==null)
+    .sort((a,b)=> b.skills[f.category]-a.skills[f.category]);
+  const rows = free.length ? free.map(b=>{
+    const dream = (b.dream.category===f.category && b.dream.store===f.name);
+    return `<div class="hirerow">
+      <div class="av" style="background:${b.color}">${initials(b.name)}</div>
+      <div class="hi"><div class="hn">${b.name} ${dream?'⭐':''}</div>
+        <div class="hd">Dream: ${b.dream.store} · ${b.dream.category}</div></div>
+      <div class="skill">${f.category} ${b.skills[f.category]}/9</div>
+      <button class="btn green sm" data-act="assign" data-floor="${fid}" data-slot="${slot}" data-bid="${b.id}">Hire</button>
+    </div>`;
+  }).join('') : `<div class="empty-note">No available residents.<br>Build <b>Apartments</b> and wait for bitizens to move in!</div>`;
+  openModal(`<div class="modal"><div class="mhead">💼 Hire Staff <span class="x" data-act="close">✕</span></div>
+    <div class="msub">${f.name} · skill in <b>${f.category}</b> gives a restock discount. Match a bitizen's ⭐ dream job for +2 Bux.</div>
+    <div class="mbody">${rows}</div></div>`);
+}
+
+function openMenu(){
+  openModal(`<div class="modal"><div class="mhead">☰ Menu <span class="x" data-act="close">✕</span></div>
+    <div class="mbody">
+      <div class="pick" data-act="help"><div class="pemoji">❔</div><div class="pinfo"><div class="pt">How to Play</div><div class="pd">Learn the game loop</div></div></div>
+      <div class="pick" data-act="addbux"><div class="pemoji">🪙</div><div class="pinfo"><div class="pt">Cheat: +5 Tower Bux</div><div class="pd">For testing / impatience</div></div></div>
+      <div class="pick" data-act="reset"><div class="pemoji">🗑️</div><div class="pinfo"><div class="pt">Reset Tower</div><div class="pd">Delete save & start fresh</div></div></div>
+    </div></div>`);
+}
+
+function openHelp(){
+  openModal(`<div class="modal"><div class="mhead">🏙️ How to Play <span class="x" data-act="close">✕</span></div>
+    <div class="mbody help">
+      <p>Build a thriving tower of shops and residents — the more you grow, the more you earn, even while you're away.</p>
+      <h3>The loop</h3>
+      <ul>
+        <li><b>Build floors</b> 🏗️ — <b>Apartments</b> house bitizens; <b>Shops</b> earn coins.</li>
+        <li><b>Bitizens</b> 🛗 move into vacant apartments over time.</li>
+        <li><b>Hire staff</b> 💼 — tap a shop's <b>+</b> staff slot. A shop needs at least one worker to make sales.</li>
+        <li><b>Stock products</b> 📦 — tap <b>Restock</b>. Stock sells down over time for <span class="coinico">coins</span>.</li>
+      </ul>
+      <h3>Tips</h3>
+      <ul>
+        <li>A worker skilled in the shop's category gives a <b>restock discount</b> and faster sales.</li>
+        <li>Put a bitizen in their ⭐ <b>dream job</b> (matching shop name) for <span class="buxico">+2 Tower Bux</span>.</li>
+        <li>Spend <span class="buxico">Tower Bux</span> 🪙 to instantly finish construction or restocking.</li>
+        <li>Deliver <b>VIPs</b> 🛎️ in the elevator for bonus coins.</li>
+        <li>Your tower earns while closed — check back for <b>offline income</b>!</li>
+      </ul>
+    </div></div>`);
+}
+
+function offlineModal(secs, earned){
+  const h=Math.floor(secs/3600), m=Math.floor(secs%3600/60);
+  const t = h?`${h}h ${m}m`:`${m}m`;
+  openModal(`<div class="modal"><div class="mhead">😴 While you were away <span class="x" data-act="close">✕</span></div>
+    <div class="mbody" style="text-align:center">
+      <div style="font-size:42px">💰</div>
+      <p style="font-size:13px;font-weight:800;color:#5d5640">Your tower ran for <b>${t}</b> and earned</p>
+      <div style="font-family:var(--pixel);font-size:18px;color:#d89b00;margin:6px 0 12px">+${$coin(earned)}</div>
+      <button class="btn green" data-act="close" style="width:100%">Collect & Play</button>
+    </div></div>`);
+}
+
+// ============================================================
+//  EVENT DELEGATION
+// ============================================================
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-act]');
+  if(!el) return;
+  const act = el.dataset.act;
+  const fid = el.dataset.floor!=null ? +el.dataset.floor : null;
+  const idx = el.dataset.idx!=null ? +el.dataset.idx : null;
+  const slot = el.dataset.slot!=null ? +el.dataset.slot : null;
+  switch(act){
+    case 'build': openBuildModal(); break;
+    case 'help': openHelp(); break;
+    case 'menu': openMenu(); break;
+    case 'close': closeModal(); break;
+    case 'pick': startBuild(el.dataset.kind, el.dataset.cat); break;
+    case 'restock': doRestock(fid, idx); break;
+    case 'speedrestock': speedRestock(fid, idx); break;
+    case 'speedbuild': speedBuild(fid); break;
+    case 'hire': openHireModal(fid, slot); break;
+    case 'assign': assignWorker(fid, slot, +el.dataset.bid); break;
+    case 'fire': fireWorker(fid, slot); break;
+    case 'deliver': deliverVip(); break;
+    case 'addbux': state.bux += 5; toast('+5 Tower Bux'); closeModal(); break;
+    case 'reset':
+      if(confirm('Delete your tower and start over?')){ resetting = true; localStorage.removeItem(SAVE_KEY); location.reload(); }
+      break;
+  }
+});
+
+// ============================================================
+//  SAVE / LOAD / OFFLINE
+// ============================================================
+let resetting = false;
+function saveGame(){
+  if(resetting) return;                 // don't resurrect a save we're wiping
+  state.lastSeen = Date.now();
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(_){}
+}
+function loadGame(){
+  let raw=null;
+  try{ raw = localStorage.getItem(SAVE_KEY); }catch(_){}
+  if(!raw){ newGame(); return; }
+  try{
+    state = JSON.parse(raw);
+    // sanity defaults for forward-compat
+    state.vip = state.vip||null; state.bux = state.bux||0; state.built = state.built||state.floors.filter(f=>f.kind!=='lobby').length;
+    applyOffline();
+  }catch(_){ newGame(); }
+}
+function applyOffline(){
+  const now = Date.now();
+  let secs = clamp((now - (state.lastSeen||now))/1000, 0, OFFLINE_CAP);
+  if(secs < 20) return;
+  let earned = 0;
+  for(const f of state.floors){
+    if(f.kind!=='commercial' || f.constructing) continue;
+    // finish any restocks that would have completed
+    for(const p of f.products){
+      if(p.restocking){
+        const left = (p.restockEnd-(state.lastSeen||now))/1000;
+        if(left <= secs){ p.restocking=false; p.stock=p.max; }
+      }
+    }
+    const emp = f.employees.filter(Boolean).length;
+    if(emp===0) continue;
+    const boost = 1 + empSkill(f)/60;
+    for(const p of f.products){
+      if(p.stock<=0 || p.restocking) continue;
+      const rate = [1.4,0.9,0.55][p.tier]*(0.5+0.5*emp)*boost;
+      const sold = Math.min(p.stock, rate*secs);
+      p.stock -= sold; earned += sold*p.price;
+    }
+  }
+  if(earned > 0){
+    state.coins += earned; state.totalEarned += earned;
+    pendingOffline = { secs, earned };
+  }
+}
+let pendingOffline = null;
+
+window.addEventListener('beforeunload', saveGame);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) saveGame(); });
+
+// ============================================================
+//  BOOT
+// ============================================================
+loadGame();
+needStructRender = true;
+render();
+renderVip();
+lastT = performance.now();
+setInterval(tick, TICK_MS);
+// park elevator + show offline summary after first paint
+requestAnimationFrame(()=>{
+  moveElevatorTo(state.floors[0].id);
+  if(pendingOffline){ offlineModal(pendingOffline.secs, pendingOffline.earned); pendingOffline=null; }
+});
+</script>
+</body>
+</html>
