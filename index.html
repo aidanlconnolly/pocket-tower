@@ -101,8 +101,10 @@
     border-radius:6px; box-shadow:inset 0 0 0 2px #322c4a; z-index:1;}
   #elevcar{position:absolute; left:11px; width:20px; height:30px; z-index:3;
     background:linear-gradient(#ffe08a,#f5b700); border:2px solid #7a5a00; border-radius:5px;
-    transition:bottom .9s cubic-bezier(.4,1.2,.5,1); box-shadow:0 2px 0 rgba(0,0,0,.25);
+    transition:top .9s cubic-bezier(.4,1.2,.5,1); box-shadow:0 2px 0 rgba(0,0,0,.25);
     display:flex; align-items:center; justify-content:center; font-size:11px;}
+  #elevcar::before{content:''; position:absolute; left:50%; top:3px; bottom:3px; width:2px;
+    background:rgba(122,90,0,.55); transform:translateX(-50%);}
   #floors{position:relative; z-index:2; display:flex; flex-direction:column-reverse; gap:8px;}
 
   /* ===== Floor card ===== */
@@ -286,7 +288,7 @@
   <div id="viewport">
     <div id="tower">
       <div id="shaft"></div>
-      <div id="elevcar">🛗</div>
+      <div id="elevcar"></div>
       <div id="floors"></div>
     </div>
   </div>
@@ -344,9 +346,9 @@ const clamp = (n,a,b) => Math.max(a, Math.min(b,n));
 function fmt(n){
   n = Math.floor(n);
   if(n < 1e4) return n.toLocaleString('en-US');
-  if(n < 1e6) return Math.floor(n/100)/10 >= 1000 ? Math.round(n/1000)+'K' : (n/1000).toFixed(1).replace(/\.0$/,'')+'K';
-  if(n < 1e9) return (n/1e6).toFixed(n<1e7?2:1).replace(/\.0$/,'')+'M';
-  return (n/1e9).toFixed(2)+'B';
+  if(n < 999500){ const k = n/1000; return (k>=100 ? Math.round(k) : k.toFixed(1).replace(/\.0$/,'')) + 'K'; }
+  if(n < 1e9) return (n/1e6).toFixed(n<1e7?2:1).replace(/\.0$/,'') + 'M';
+  return (n/1e9).toFixed(2) + 'B';
 }
 const $coin = n => '$'+fmt(n);
 
@@ -453,9 +455,11 @@ function restockPrice(f,p){
 // ============================================================
 //  GAME LOOP
 // ============================================================
-// Driven by setInterval (not rAF) so the idle simulation keeps running when the
-// tab is hidden / unfocused — rAF is fully suspended for background tabs.
+// While the tab is visible, advance in real time. While hidden, freeze — background
+// timers are throttled and would only credit a fraction of elapsed time; instead the
+// full gap is credited as idle earnings on the visibilitychange→visible handler.
 function tick(){
+  if(document.hidden) return;
   const now = performance.now();
   let dt = (now - lastT)/1000; lastT = now;
   if(dt > MAX_DT) dt = MAX_DT;
@@ -492,7 +496,7 @@ function update(dt){
       const sold = Math.min(p.stock, rate*dt);
       p.stock -= sold;
       const rev = sold*p.price;
-      state.coins += rev; state.totalEarned += rev; p._rev += rev;
+      state.coins += rev; state.totalEarned += rev; p._rev = (p._rev||0) + rev;
     }
   }
 
@@ -510,6 +514,12 @@ function update(dt){
       }
     }
   }
+
+  // lobby tips — a tiny guaranteed trickle (≈0.15/sec per resident) so a tower can
+  // never fully soft-lock even if every shop sells out while you're broke. Dwarfed
+  // by real shop sales, so it doesn't affect normal balance.
+  const tips = housed()*0.15*dt;
+  if(tips>0){ state.coins += tips; state.totalEarned += tips; }
 
   // VIP visitor events
   state.vipTimer -= dt;
@@ -594,7 +604,7 @@ function fireWorker(fid, slot){
 }
 
 function spawnVip(){
-  const targets = state.floors.filter(f=>!f.constructing && f.kind!=='lobby');
+  const targets = state.floors.filter(f=>!f.constructing && f.kind==='commercial');
   if(!targets.length) return;
   const dest = pick(targets);
   const reward = 120 + dest.level*45 + rint(0,80);
@@ -624,12 +634,14 @@ function deliverVip(){
 function moveElevatorTo(fid, cb){
   const node = $('#floors [data-floor="'+fid+'"]');
   const car = $('#elevcar');
-  if(!node){ if(cb) cb(); return; }
-  const floorsEl = $('#floors');
-  // bottom offset of the floor within #floors, mapped to car's "bottom"
-  const fb = floorsEl.offsetHeight - (node.offsetTop + node.offsetHeight);
-  const center = fb + node.offsetHeight/2 - 15;
-  car.style.bottom = Math.max(0, center)+'px';
+  const tower = $('#tower');
+  if(!node || !car || !tower){ if(cb) cb(); return; }
+  // Position by rects so #tower's padding can't introduce an offset. Both rects
+  // scroll together, so (node.top - tower.top) is the floor's offset within #tower.
+  const nodeR = node.getBoundingClientRect();
+  const towerR = tower.getBoundingClientRect();
+  const top = (nodeR.top - towerR.top) + nodeR.height/2 - car.offsetHeight/2;
+  car.style.top = Math.max(0, top)+'px';
   if(cb) setTimeout(cb, 950);
 }
 
@@ -827,7 +839,7 @@ function renderVip(){
   const where = f.name || ('Floor '+f.level);
   bar.innerHTML = `<span class="vi">🛎️</span>
     <div class="vt">VIP wants to visit <b>${where}</b>!<small>Deliver for ${$coin(state.vip.reward)}${state.vip.bux?' + '+state.vip.bux+' Bux':''}</small></div>
-    <button class="btn amber sm" style="margin-left:auto" data-act="deliver">Deliver 🛗</button>`;
+    <button class="btn amber sm" style="margin-left:auto" data-act="deliver">Deliver ▲</button>`;
   bar.classList.add('show');
 }
 
@@ -836,8 +848,8 @@ function emitPops(){
   const now = Date.now();
   for(const f of state.floors){
     if(f.kind!=='commercial' || f.constructing) continue;
-    let total = 0, recent = 0;
-    for(const p of f.products){ total += p._rev; }
+    let total = 0;
+    for(const p of f.products){ total += (p._rev||0); }
     if(total <= 0) continue;
     // throttle one pop per ~700ms per floor
     if(!f._popT) f._popT = 0;
@@ -955,8 +967,8 @@ function openHelp(){
 }
 
 function offlineModal(secs, earned){
-  const h=Math.floor(secs/3600), m=Math.floor(secs%3600/60);
-  const t = h?`${h}h ${m}m`:`${m}m`;
+  const h=Math.floor(secs/3600), m=Math.floor(secs%3600/60), s=Math.floor(secs%60);
+  const t = h ? `${h}h ${m}m` : (m ? `${m}m` : `${s}s`);
   openModal(`<div class="modal"><div class="mhead">😴 While you were away <span class="x" data-act="close">✕</span></div>
     <div class="mbody" style="text-align:center">
       <div style="font-size:42px">💰</div>
@@ -1016,19 +1028,17 @@ function loadGame(){
     applyOffline();
   }catch(_){ newGame(); }
 }
-function applyOffline(){
+// Advance shop sales by `secs` of idle time, completing any restocks that finished.
+// Shared by full-reload offline credit and tab-resume catch-up. Returns coins earned.
+function simulateIdle(secs){
+  secs = clamp(secs, 0, OFFLINE_CAP);
+  if(secs <= 0) return { secs:0, earned:0 };
   const now = Date.now();
-  let secs = clamp((now - (state.lastSeen||now))/1000, 0, OFFLINE_CAP);
-  if(secs < 20) return;
   let earned = 0;
   for(const f of state.floors){
     if(f.kind!=='commercial' || f.constructing) continue;
-    // finish any restocks that would have completed
     for(const p of f.products){
-      if(p.restocking){
-        const left = (p.restockEnd-(state.lastSeen||now))/1000;
-        if(left <= secs){ p.restocking=false; p.stock=p.max; }
-      }
+      if(p.restocking && now >= p.restockEnd){ p.restocking=false; p.stock=p.max; }
     }
     const emp = f.employees.filter(Boolean).length;
     if(emp===0) continue;
@@ -1040,15 +1050,30 @@ function applyOffline(){
       p.stock -= sold; earned += sold*p.price;
     }
   }
-  if(earned > 0){
-    state.coins += earned; state.totalEarned += earned;
-    pendingOffline = { secs, earned };
-  }
+  if(earned > 0){ state.coins += earned; state.totalEarned += earned; }
+  return { secs, earned };
+}
+function applyOffline(){
+  const secs = clamp((Date.now() - (state.lastSeen||Date.now()))/1000, 0, OFFLINE_CAP);
+  if(secs < 20) return;
+  const r = simulateIdle(secs);
+  if(r.earned > 0) pendingOffline = r;
 }
 let pendingOffline = null;
 
 window.addEventListener('beforeunload', saveGame);
-document.addEventListener('visibilitychange', ()=>{ if(document.hidden) saveGame(); });
+// On hide: save (stamps lastSeen). On show: credit the gap as idle time and reset the
+// frame clock so the next tick doesn't take one giant clamped step.
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ saveGame(); return; }
+  const secs = clamp((Date.now() - (state.lastSeen||Date.now()))/1000, 0, OFFLINE_CAP);
+  lastT = performance.now();
+  if(secs >= 5){
+    const r = simulateIdle(secs);
+    if(r.earned > 0) toast('😴 Idle earnings +'+$coin(r.earned));
+  }
+  state.lastSeen = Date.now();
+});
 
 // ============================================================
 //  BOOT
