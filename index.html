@@ -84,6 +84,12 @@
   .stat .v.bump{animation:bump .3s ease;}
   @keyframes bump{0%{transform:scale(1);}40%{transform:scale(1.28);}100%{transform:scale(1);}}
 
+  /* ===== Quick restock bar ===== */
+  #quickbar{position:relative; z-index:5; flex:0 0 auto; display:flex; align-items:center; gap:5px;
+    padding:6px 10px; background:linear-gradient(#34304d,#2b2440); box-shadow:0 2px 0 rgba(0,0,0,.2);}
+  #quickbar .qlabel{font-size:9px; font-weight:900; color:#b9b2d6; text-transform:uppercase; letter-spacing:.5px; white-space:nowrap;}
+  #quickbar .btn{flex:1; padding:7px 4px; font-size:11px;}
+
   /* ===== Tower viewport ===== */
   #viewport{
     position:relative; z-index:2;
@@ -158,7 +164,9 @@
   .eslot.empty{background:#efe7d2; color:#bcae86; border:2px dashed #d3c39a; box-shadow:none;}
   .eslot .star{position:absolute; top:-7px; right:-6px; font-size:11px;}
   .prods{display:flex; flex-direction:column; gap:6px;}
-  .prod{display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center;}
+  /* fixed row height so swapping a Restock button for the restocking widget
+     (or vice-versa) never shifts the layout under the player's finger */
+  .prod{display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center; min-height:50px;}
   .prod .pn{font-size:10px; font-weight:900; color:#6f6750; grid-column:1; display:flex; gap:5px; align-items:baseline;}
   .prod .pn .price{font-size:9px; color:#b6a87f; font-weight:800;}
   .bar{grid-column:1; height:11px; background:#ece2cc; border-radius:6px; overflow:hidden; position:relative;
@@ -168,7 +176,8 @@
   .bar.out .fill{background:linear-gradient(#ff8a8a,#f15a5a);}
   .bar .num{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
     font-size:8px; font-weight:900; color:#5a5238; text-shadow:0 1px 0 rgba(255,255,255,.4);}
-  .prod .act{grid-row:1 / span 2; grid-column:2; align-self:center;}
+  .prod .act{grid-row:1 / span 2; grid-column:2; align-self:center; min-width:96px;
+    display:flex; flex-direction:column; justify-content:center; align-items:flex-end;}
 
   .btn{font-family:var(--body); font-weight:900; border:none; cursor:pointer; border-radius:9px;
     padding:7px 10px; font-size:11px; color:#fff; box-shadow:0 3px 0 rgba(0,0,0,.18);
@@ -179,10 +188,12 @@
   .btn.sm{padding:5px 8px; font-size:10px; border-radius:7px;}
   .btn.bux{background:linear-gradient(#5fd4bb,#36b89c); color:#04382f;}
   .btn:disabled{filter:grayscale(.5) brightness(.95); opacity:.7;}
-  .restocking{display:flex; flex-direction:column; align-items:flex-end; gap:3px; min-width:84px;}
-  .restocking .rbar{width:80px;height:8px;background:#e3d9bf;border-radius:5px;overflow:hidden;}
-  .restocking .rbar i{display:block;height:100%;background:linear-gradient(#7fc7ff,#3b9ae1);}
-  .restocking .rt{font-size:9px;font-weight:900;color:#7d8aa0;}
+  .restocking{display:flex; flex-direction:column; align-items:stretch; gap:3px; width:96px;}
+  .restocking .rbar{position:relative; width:100%; height:14px; background:#e3d9bf; border-radius:5px; overflow:hidden;}
+  .restocking .rbar i{display:block; height:100%; background:linear-gradient(#7fc7ff,#3b9ae1);}
+  .restocking .rbar span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:9px; font-weight:900; color:#3a4a63;}
+  .restocking .btn{width:100%; padding:5px 4px;}
 
   /* Construction */
   .build .fhead{background:linear-gradient(#c9a23c,#a6831f);}
@@ -285,6 +296,14 @@
     </div>
   </header>
 
+  <div id="quickbar">
+    <span class="qlabel">Restock all</span>
+    <button class="btn green" data-act="restockall" data-tier="0">① Lvl 1</button>
+    <button class="btn blue" data-act="restockall" data-tier="1">② Lvl 2</button>
+    <button class="btn amber" data-act="restockall" data-tier="2">③ Lvl 3</button>
+    <button class="btn grey" data-act="restockall" data-tier="-1">All</button>
+  </div>
+
   <div id="viewport">
     <div id="tower">
       <div id="shaft"></div>
@@ -334,9 +353,51 @@ const AVATAR_COLORS = ['#ff7043','#3b9ae1','#52b46a','#a368d8','#f0a52e','#e1689
 
 const RES_CAP = 5;
 const SAVE_KEY = 'pocketTower_v1';
-const OFFLINE_CAP = 8*3600;     // seconds of offline progress credited
+const OFFLINE_BASE = 8*3600;    // base seconds of offline progress credited (perks extend it)
 const MAX_DT = 1.0;             // clamp big frame gaps (and throttled background ticks)
 const TICK_MS = 120;            // sim/render cadence (~8fps)
+
+// ---------- Tower perks ----------
+// Permanent boosts that unlock as the tower grows taller. Each also pays out a
+// Tower Bux bonus the moment it's reached. Effects stack (sales/disc/offline add up).
+const PERKS = [
+  { floors:3,  emoji:'🎉', name:'Grand Opening',    desc:'+10% sales speed',                 bux:2,  sales:.10 },
+  { floors:6,  emoji:'📦', name:'Bulk Discounts',   desc:'Restocks 10% cheaper',             bux:3,  disc:.10 },
+  { floors:9,  emoji:'🏃', name:'Rush Hour',        desc:'+15% sales speed',                 bux:4,  sales:.15 },
+  { floors:12, emoji:'🛎️', name:'Concierge Desk',   desc:'VIPs visit 50% more often',        bux:5,  vipFreq:.5, vipMult:.25 },
+  { floors:15, emoji:'🍸', name:'Sky Lounge',       desc:'+20% sales · 10% cheaper restocks', bux:6, sales:.20, disc:.10 },
+  { floors:20, emoji:'🏙️', name:'Penthouse Suite',  desc:'2× Bux bonuses · +1h offline cap', bux:8,  buxDrop:1, offline:3600 },
+  { floors:25, emoji:'🗽', name:'City Landmark',    desc:'+25% sales · richer VIPs',         bux:12, sales:.25, vipMult:.35 },
+  { floors:30, emoji:'🌆', name:'Metropolis',       desc:'+50% sales speed · +2h offline cap', bux:20, sales:.50, offline:7200 },
+];
+// Aggregate the active perks into a multiplier bundle for the current height.
+function perkStats(){
+  const h = state.floors.length - 1;   // non-lobby floors
+  const s = { sales:1, disc:0, vipFreq:1, vipMult:1, offline:0, buxDrop:1 };
+  for(const p of PERKS){
+    if(h < p.floors) continue;
+    if(p.sales)   s.sales   += p.sales;
+    if(p.disc)    s.disc    += p.disc;
+    if(p.vipFreq) s.vipFreq += p.vipFreq;
+    if(p.vipMult) s.vipMult += p.vipMult;
+    if(p.offline) s.offline += p.offline;
+    if(p.buxDrop) s.buxDrop += p.buxDrop;
+  }
+  return s;
+}
+function offlineCap(){ return OFFLINE_BASE + perkStats().offline; }
+// Award Bux for any newly-reached perk tiers. announce=false sets the baseline silently.
+function checkPerks(announce){
+  const h = state.floors.length - 1;
+  if(state.perksAwarded == null) state.perksAwarded = 0;
+  const unlocked = PERKS.filter(p => h >= p.floors).length;
+  for(let i = state.perksAwarded; i < unlocked; i++){
+    const p = PERKS[i];
+    state.bux += p.bux;
+    if(announce !== false) toast(p.emoji+' Perk unlocked: '+p.name+'  +'+p.bux+' Bux');
+  }
+  state.perksAwarded = unlocked;
+}
 
 // ---------- Helpers ----------
 const $ = s => document.querySelector(s);
@@ -360,12 +421,12 @@ let elevBusy = false;
 
 function newGame(){
   state = {
-    coins: 8000, bux: 8,
+    coins: 8000, bux: 10,
     floors: [], bitizens: [],
     nextFloorId: 1, nextBitId: 1,
     lastSeen: Date.now(),
     vip: null, vipTimer: 45, residentTimer: 4,
-    totalEarned: 0, built: 0,
+    totalEarned: 0, built: 0, perksAwarded: 0,
   };
   // starter tower
   state.floors.push(mkLobby());
@@ -448,8 +509,8 @@ const isBuilding = () => state.floors.some(f=>f.constructing);
 
 function empSkill(f){ return f.employees.filter(Boolean).reduce((s,id)=> s + (bitById(id)?.skills[f.category]||0), 0); }
 function restockPrice(f,p){
-  const disc = Math.min(0.5, empSkill(f)/27*0.5);
-  return Math.round(p.restockCost*(1-disc));
+  const disc = Math.min(0.5, empSkill(f)/27*0.5) + perkStats().disc;
+  return Math.round(p.restockCost*(1-Math.min(0.75,disc)));
 }
 
 // ============================================================
@@ -471,6 +532,7 @@ function tick(){
 
 function update(dt){
   const now = Date.now();
+  const ps = perkStats();
   for(const f of state.floors){
     // construction
     if(f.constructing){
@@ -482,7 +544,10 @@ function update(dt){
     for(const p of f.products){
       if(p.restocking && now >= p.restockEnd){
         p.restocking = false; p.stock = p.max;
-        if(Math.random() < 0.05){ state.bux++; toast('📦 Restock bonus! +1 Bux'); }
+        if(Math.random() < 0.07*ps.buxDrop){
+          const g = 1 + (Math.random()<0.3?1:0);
+          state.bux += g; toast('📦 Restock bonus! +'+g+' Bux');
+        }
       }
     }
     // sales (needs at least one employee)
@@ -492,7 +557,7 @@ function update(dt){
     for(const p of f.products){
       if(p.stock <= 0 || p.restocking) continue;
       const baseRate = [1.4,0.9,0.55][p.tier];
-      const rate = baseRate*(0.5+0.5*emp)*boost;        // units / sec
+      const rate = baseRate*(0.5+0.5*emp)*boost*ps.sales;   // units / sec
       const sold = Math.min(p.stock, rate*dt);
       p.stock -= sold;
       const rev = sold*p.price;
@@ -521,10 +586,10 @@ function update(dt){
   const tips = housed()*0.15*dt;
   if(tips>0){ state.coins += tips; state.totalEarned += tips; }
 
-  // VIP visitor events
+  // VIP visitor events — perks make them arrive more often
   state.vipTimer -= dt;
   if(state.vipTimer <= 0 && !state.vip && !elevBusy){
-    state.vipTimer = 35 + Math.random()*30;
+    state.vipTimer = (35 + Math.random()*30) / ps.vipFreq;
     spawnVip();
   }
 }
@@ -534,6 +599,7 @@ function finishBuild(f){
   f._anim = true;
   if(f.kind==='commercial') toast('✅ '+f.name+' is open! Stock it & hire staff.');
   else toast('✅ New apartments ready! Bitizens will move in.');
+  checkPerks(true);          // a taller tower may have unlocked a perk
   needStructRender = true;
 }
 
@@ -584,14 +650,32 @@ function speedRestock(fid, idx){
   if(state.bux < cost){ toast('Need '+cost+' Bux to skip'); return; }
   state.bux -= cost; p.restocking=false; p.stock=p.max;
 }
+// Restock every eligible product across all shops in one tap.
+// tier -1 = all tiers; otherwise restock only that product tier (Lvl 1/2/3).
+function restockAllTier(tier){
+  let count = 0, spent = 0, broke = false;
+  for(const f of state.floors){
+    if(f.kind!=='commercial' || f.constructing) continue;
+    for(const p of f.products){
+      if(tier >= 0 && p.tier !== tier) continue;
+      if(p.restocking || p.stock >= p.max - 0.5) continue;   // skip in-progress & already-full
+      const cost = restockPrice(f,p);
+      if(state.coins < cost){ broke = true; continue; }
+      state.coins -= cost; spent += cost; count++;
+      p.restocking = true; p.restockEnd = Date.now() + p.time*1000;
+    }
+  }
+  if(count) toast('📦 Restocked '+count+' product'+(count>1?'s':'')+' · '+$coin(spent));
+  else toast(broke ? 'Not enough coins to restock' : 'Nothing needs restocking');
+}
 
 function assignWorker(fid, slot, bid){
   const f = floorById(fid); const b = bitById(bid);
   if(!f || !b || b.job) return;
   f.employees[slot] = bid; b.job = { floorId:fid, slot };
   if(!b.dreamDone && b.dream.category===f.category && b.dream.store===f.name){
-    b.dreamDone = true; state.bux += 2;
-    toast('⭐ '+b.name+' got their DREAM JOB! +2 Bux');
+    b.dreamDone = true; state.bux += 3;
+    toast('⭐ '+b.name+' got their DREAM JOB! +3 Bux');
   } else {
     toast('💼 '+b.name+' hired');
   }
@@ -607,8 +691,9 @@ function spawnVip(){
   const targets = state.floors.filter(f=>!f.constructing && f.kind==='commercial');
   if(!targets.length) return;
   const dest = pick(targets);
-  const reward = 120 + dest.level*45 + rint(0,80);
-  state.vip = { floorId:dest.id, reward, bux: Math.random()<0.35?1:0 };
+  const ps = perkStats();
+  const reward = Math.round((260 + dest.level*90 + rint(0,160)) * ps.vipMult);
+  state.vip = { floorId:dest.id, reward, bux: Math.random()<0.5 ? rint(1,2) : 0 };
   renderVip();
 }
 function deliverVip(){
@@ -676,7 +761,8 @@ function renderFloors(){
     // keep elevator parked sensibly after a rebuild
     if(!elevBusy) requestAnimationFrame(()=> moveElevatorTo(state.floors[0].id));
   } else {
-    // light update: bars + timers only
+    // light update: bars + action timers, mutated in place so the button the
+    // player is reaching for is never destroyed & recreated mid-tap.
     for(const f of state.floors){
       if(f.kind!=='commercial' || f.constructing) continue;
       const node = $('#floors [data-floor="'+f.id+'"]');
@@ -684,11 +770,10 @@ function renderFloors(){
       f.products.forEach((p,i)=>{
         const bar = node.querySelector('[data-bar="'+i+'"]');
         if(bar) updateBar(bar, p);
-        const act = node.querySelector('[data-actcell="'+i+'"]');
-        if(act){ const html = prodActionHTML(f,p,i); if(act.innerHTML!==html) act.innerHTML = html; }
+        updateActCell(node, f, p, i);
       });
     }
-    // construction progress
+    // construction progress — the Finish-now button is the single skip-cost source
     for(const f of state.floors){
       if(!f.constructing) continue;
       const node = $('#floors [data-floor="'+f.id+'"]');
@@ -696,7 +781,41 @@ function renderFloors(){
       const left = Math.max(0,(f.buildEnd-Date.now())/1000);
       const pct = clamp(1-left/f.buildDur,0,1)*100;
       const bar = node.querySelector('.cbar i'); if(bar) bar.style.width = pct+'%';
-      const t = node.querySelector('.ctxt'); if(t) t.innerHTML = 'Building… '+Math.ceil(left)+'s &nbsp; <span style="color:#1f9d84">(Skip '+Math.max(1,Math.ceil(left/12))+'🪙)</span>';
+      const t = node.querySelector('.ctxt'); if(t) t.textContent = 'Building… '+Math.ceil(left)+'s';
+      const sb = node.querySelector('[data-act="speedbuild"]');
+      if(sb) sb.textContent = 'Finish now ('+Math.max(1,Math.ceil(left/12))+'🪙)';
+    }
+  }
+}
+
+// Refresh a product's action cell without churning its DOM: swap innerHTML only
+// when the mode flips (idle ↔ restocking); otherwise just update text/bar width.
+function updateActCell(node, f, p, i){
+  const act = node.querySelector('[data-actcell="'+i+'"]');
+  if(!act) return;
+  const mode = p.restocking ? 'restock' : 'idle';
+  if(act.dataset.mode !== mode){
+    act.innerHTML = prodActionHTML(f,p,i);
+    act.dataset.mode = mode;
+    return;
+  }
+  if(p.restocking){
+    const left = Math.max(0,(p.restockEnd-Date.now())/1000);
+    const pct = clamp(1-left/p.time,0,1)*100;
+    const fill = act.querySelector('.rbar i'); if(fill) fill.style.width = pct+'%';
+    const sec = act.querySelector('.rbar span'); if(sec) sec.textContent = Math.ceil(left)+'s';
+    const skip = act.querySelector('[data-act="speedrestock"]');
+    if(skip) skip.textContent = 'Skip '+Math.max(1,Math.ceil(left/20))+'🪙';
+  } else {
+    const btn = act.querySelector('[data-act="restock"]');
+    if(!btn) return;
+    const cost = restockPrice(f,p);
+    const label = 'Restock '+$coin(cost);
+    if(btn.textContent !== label) btn.textContent = label;
+    const want = state.coins >= cost ? (p.tier===0?'green':p.tier===1?'blue':'amber') : 'grey';
+    if(!btn.classList.contains(want)){
+      btn.classList.remove('green','blue','amber','grey');
+      btn.classList.add(want);
     }
   }
 }
@@ -778,7 +897,7 @@ function commercialHTML(f){
     <div class="prod">
       <div class="pn">${p.name} <span class="price">${$coin(p.price)}/ea</span></div>
       ${barHTML(p,i)}
-      <div class="act" data-actcell="${i}">${prodActionHTML(f,p,i)}</div>
+      <div class="act" data-actcell="${i}" data-mode="${p.restocking?'restock':'idle'}">${prodActionHTML(f,p,i)}</div>
     </div>`).join('');
   const noStaff = f.employees.every(e=>e==null) ? `<span style="font-size:9px;font-weight:800;color:#c0392b;margin-left:auto">⚠ hire staff to sell</span>` : '';
   return `<div class="floor com${animCls(f)}" data-floor="${f.id}">
@@ -796,8 +915,7 @@ function prodActionHTML(f,p,i){
   if(p.restocking){
     const left = Math.max(0,(p.restockEnd-Date.now())/1000);
     const pct = clamp(1-left/p.time,0,1)*100;
-    return `<div class="restocking"><div class="rbar"><i style="width:${pct}%"></i></div>
-      <div class="rt">${Math.ceil(left)}s</div>
+    return `<div class="restocking"><div class="rbar"><i style="width:${pct}%"></i><span>${Math.ceil(left)}s</span></div>
       <button class="btn bux sm" data-act="speedrestock" data-floor="${f.id}" data-idx="${i}">Skip ${Math.max(1,Math.ceil(left/20))}🪙</button></div>`;
   }
   const cost = restockPrice(f,p);
@@ -938,10 +1056,29 @@ function openHireModal(fid, slot){
 function openMenu(){
   openModal(`<div class="modal"><div class="mhead">☰ Menu <span class="x" data-act="close">✕</span></div>
     <div class="mbody">
+      <div class="pick" data-act="perks"><div class="pemoji">✨</div><div class="pinfo"><div class="pt">Tower Perks</div><div class="pd">Boosts you unlock as you build higher</div></div></div>
       <div class="pick" data-act="help"><div class="pemoji">❔</div><div class="pinfo"><div class="pt">How to Play</div><div class="pd">Learn the game loop</div></div></div>
       <div class="pick" data-act="addbux"><div class="pemoji">🪙</div><div class="pinfo"><div class="pt">Cheat: +5 Tower Bux</div><div class="pd">For testing / impatience</div></div></div>
       <div class="pick" data-act="reset"><div class="pemoji">🗑️</div><div class="pinfo"><div class="pt">Reset Tower</div><div class="pd">Delete save & start fresh</div></div></div>
     </div></div>`);
+}
+
+function openPerks(){
+  const h = state.floors.length - 1;
+  const next = PERKS.find(p => h < p.floors);
+  const rows = PERKS.map(p=>{
+    const on = h >= p.floors;
+    return `<div class="pick ${on?'':'dis'}" style="cursor:default">
+      <div class="pemoji">${p.emoji}</div>
+      <div class="pinfo"><div class="pt">${p.name} ${on?'✅':''}</div>
+        <div class="pd">${p.desc}</div></div>
+      <div class="pcost ${on?'coin':''}">${on?'unlocked':p.floors+'F'}</div></div>`;
+  }).join('');
+  const sub = next ? `Your tower is <b>${h} floors</b> tall — next perk <b>${next.name}</b> at <b>${next.floors} floors</b>.`
+                   : `Your tower is <b>${h} floors</b> tall — every perk unlocked! 🌆`;
+  openModal(`<div class="modal"><div class="mhead">✨ Tower Perks <span class="x" data-act="close">✕</span></div>
+    <div class="msub">${sub}</div>
+    <div class="mbody">${rows}</div></div>`);
 }
 
 function openHelp(){
@@ -959,8 +1096,10 @@ function openHelp(){
       <ul>
         <li>A worker skilled in the shop's category gives a <b>restock discount</b> and faster sales.</li>
         <li>Put a bitizen in their ⭐ <b>dream job</b> (matching shop name) for <span class="buxico">+2 Tower Bux</span>.</li>
+        <li>Use the <b>Restock all</b> bar up top to refill every shop's Lvl 1/2/3 in one tap.</li>
+        <li>Build taller to unlock <b>Tower Perks</b> ✨ — permanent boosts to sales, restocks, VIPs & offline time (see the ☰ menu).</li>
         <li>Spend <span class="buxico">Tower Bux</span> 🪙 to instantly finish construction or restocking.</li>
-        <li>Deliver <b>VIPs</b> 🛎️ in the elevator for bonus coins.</li>
+        <li>Deliver <b>VIPs</b> 🛎️ in the elevator for big bonus coins (and sometimes Bux).</li>
         <li>Your tower earns while closed — check back for <b>offline income</b>!</li>
       </ul>
     </div></div>`);
@@ -995,7 +1134,9 @@ document.addEventListener('click', e=>{
     case 'close': closeModal(); break;
     case 'pick': startBuild(el.dataset.kind, el.dataset.cat); break;
     case 'restock': doRestock(fid, idx); break;
+    case 'restockall': restockAllTier(+el.dataset.tier); break;
     case 'speedrestock': speedRestock(fid, idx); break;
+    case 'perks': openPerks(); break;
     case 'speedbuild': speedBuild(fid); break;
     case 'hire': openHireModal(fid, slot); break;
     case 'assign': assignWorker(fid, slot, +el.dataset.bid); break;
@@ -1025,15 +1166,17 @@ function loadGame(){
     state = JSON.parse(raw);
     // sanity defaults for forward-compat
     state.vip = state.vip||null; state.bux = state.bux||0; state.built = state.built||state.floors.filter(f=>f.kind!=='lobby').length;
+    checkPerks(false);          // baseline existing saves silently (no retroactive Bux)
     applyOffline();
   }catch(_){ newGame(); }
 }
 // Advance shop sales by `secs` of idle time, completing any restocks that finished.
 // Shared by full-reload offline credit and tab-resume catch-up. Returns coins earned.
 function simulateIdle(secs){
-  secs = clamp(secs, 0, OFFLINE_CAP);
+  secs = clamp(secs, 0, offlineCap());
   if(secs <= 0) return { secs:0, earned:0 };
   const now = Date.now();
+  const salesMult = perkStats().sales;
   let earned = 0;
   for(const f of state.floors){
     if(f.kind!=='commercial' || f.constructing) continue;
@@ -1045,7 +1188,7 @@ function simulateIdle(secs){
     const boost = 1 + empSkill(f)/60;
     for(const p of f.products){
       if(p.stock<=0 || p.restocking) continue;
-      const rate = [1.4,0.9,0.55][p.tier]*(0.5+0.5*emp)*boost;
+      const rate = [1.4,0.9,0.55][p.tier]*(0.5+0.5*emp)*boost*salesMult;
       const sold = Math.min(p.stock, rate*secs);
       p.stock -= sold; earned += sold*p.price;
     }
@@ -1054,7 +1197,7 @@ function simulateIdle(secs){
   return { secs, earned };
 }
 function applyOffline(){
-  const secs = clamp((Date.now() - (state.lastSeen||Date.now()))/1000, 0, OFFLINE_CAP);
+  const secs = clamp((Date.now() - (state.lastSeen||Date.now()))/1000, 0, offlineCap());
   if(secs < 20) return;
   const r = simulateIdle(secs);
   if(r.earned > 0) pendingOffline = r;
@@ -1066,7 +1209,7 @@ window.addEventListener('beforeunload', saveGame);
 // frame clock so the next tick doesn't take one giant clamped step.
 document.addEventListener('visibilitychange', ()=>{
   if(document.hidden){ saveGame(); return; }
-  const secs = clamp((Date.now() - (state.lastSeen||Date.now()))/1000, 0, OFFLINE_CAP);
+  const secs = clamp((Date.now() - (state.lastSeen||Date.now()))/1000, 0, offlineCap());
   lastT = performance.now();
   if(secs >= 5){
     const r = simulateIdle(secs);
